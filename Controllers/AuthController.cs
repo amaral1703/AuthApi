@@ -5,11 +5,12 @@ using System.Threading.Tasks;
 using AuthApi.Data;
 using AuthApi.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace AuthApi.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/user")]
     public class AuthController : ControllerBase
     {
         private readonly AppDbContext _appDbContext;
@@ -18,6 +19,57 @@ namespace AuthApi.Controllers
             _appDbContext = appDbContext;
         }
 
+        [HttpPost]
+        public async Task<IActionResult> CreateUser(User user)
+        {
+            _appDbContext.Users.Add(user);
+            await _appDbContext.SaveChangesAsync();
+
+            return Ok(user);
+        }
+        [HttpGet]
+        public async Task<IActionResult> GetUsers()
+        {
+            var users = await _appDbContext.Users.ToListAsync();
+            return Ok(users);
+        }
+
+        [HttpDelete("{userId}")]
+        public async Task<IActionResult> DeleteUser(int userId)
+        {
+            // _appDbContext.Users.ExecuteDeleteAsync(userId);
+            var user = await _appDbContext.Users.FindAsync(userId);
+            if (user == null)
+                return NotFound("user not found!");
+
+            _appDbContext.Users.Remove(user);
+            await _appDbContext.SaveChangesAsync();
+            return Ok(userId);
+        }
+
+        [HttpGet("{userId}")]
+        public async Task<ActionResult<User>> GetUser(int userId)
+        {
+            // _appDbContext.Users.ExecuteDeleteAsync(userId);
+            var user = await _appDbContext.Users.FindAsync(userId);
+            if (user == null)
+                return NotFound("user not found!");
+
+            return Ok(user);
+        }
+
+        [HttpPut("{userId}")]
+        public async Task<IActionResult> UpdateUser(int userId, [FromBody] User newUser)
+        {
+            var user = await _appDbContext.Users.FindAsync(userId);
+            if (user == null)
+                return NotFound("user not found!");
         
+            _appDbContext.Entry(user).CurrentValues.SetValues(newUser);
+            await _appDbContext.SaveChangesAsync();
+            
+            return StatusCode(201, newUser);
+        }
+
     }
 }
