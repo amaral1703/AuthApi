@@ -11,10 +11,10 @@ namespace AuthApi.Controllers
 {
     [ApiController]
     [Route("api/user")]
-    public class AuthController : ControllerBase
+    public class UserController : ControllerBase
     {
         private readonly AppDbContext _appDbContext;
-        public AuthController(AppDbContext appDbContext)
+        public UserController(AppDbContext appDbContext)
         {
             _appDbContext = appDbContext;
         }
