@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using AuthApi.Data;
 using AuthApi.Dtos.User;
 using AuthApi.Models;
 using AuthApi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,6 +34,8 @@ namespace AuthApi.Controllers
 
             return Ok(user);
         }
+
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetUsers()
         {
@@ -39,6 +43,7 @@ namespace AuthApi.Controllers
             return Ok(users);
         }
 
+        [Authorize]
         [HttpDelete("{userId}")]
         public async Task<IActionResult> DeleteUser(int userId)
         {
@@ -52,6 +57,7 @@ namespace AuthApi.Controllers
             return Ok(userId);
         }
 
+        [Authorize]
         [HttpGet("{userId}")]
         public async Task<ActionResult<User>> GetUser(int userId)
         {
@@ -63,6 +69,7 @@ namespace AuthApi.Controllers
             return Ok(user);
         }
 
+        [Authorize]
         [HttpPut("{userId}")]
         public async Task<IActionResult> UpdateUser(int userId, [FromBody] UpdateUserDto updateUserDto)
         {
@@ -85,6 +92,27 @@ namespace AuthApi.Controllers
             await _appDbContext.SaveChangesAsync();
             
             return StatusCode(201, user);
+        }
+
+        [Authorize]
+        [HttpGet("me")]
+        public async Task<IActionResult> GetProfile()
+        {
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier || c.Type == "sub");
+            if (userIdClaim == null)
+                return Unauthorized();
+
+            if(!int.TryParse(userIdClaim.Value, out int userId))
+                return Unauthorized();
+            var user = await _appDbContext.Users.FindAsync(userId);
+            if(user == null)
+                return NotFound("User not found!");
+            return Ok(new
+            {
+                user.Id,
+                user.Name,
+                user.Email
+            });
         }
 
     }
