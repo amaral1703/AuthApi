@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AuthApi.Data;
+using AuthApi.Dtos.User;
 using AuthApi.Models;
 using AuthApi.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -63,16 +64,27 @@ namespace AuthApi.Controllers
         }
 
         [HttpPut("{userId}")]
-        public async Task<IActionResult> UpdateUser(int userId, [FromBody] User newUser)
+        public async Task<IActionResult> UpdateUser(int userId, [FromBody] UpdateUserDto updateUserDto)
         {
             var user = await _appDbContext.Users.FindAsync(userId);
             if (user == null)
                 return NotFound("user not found!");
-        
-            _appDbContext.Entry(user).CurrentValues.SetValues(newUser);
+
+            if (!_passwordHasher.VerifyPassword(updateUserDto.CurrentPassword, user.Password))
+                return BadRequest("Current password is incorrect");
+
+            if(!string.IsNullOrEmpty(updateUserDto.Password))
+                user.Password = _passwordHasher.HashPassword(updateUserDto.Password);
+
+            if(!string.IsNullOrEmpty(updateUserDto.Name))
+                user.Name = updateUserDto.Name;
+
+            if(!string.IsNullOrEmpty(updateUserDto.Email))
+                user.Email = updateUserDto.Email;
+            
             await _appDbContext.SaveChangesAsync();
             
-            return StatusCode(201, newUser);
+            return StatusCode(201, user);
         }
 
     }
