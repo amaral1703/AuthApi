@@ -12,5 +12,11 @@ namespace AuthApi.Services
             var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
             return hashedPassword;
         }
+        
+        public bool VerifyPassword(string password, string hash)
+        {
+            var isValid = BCrypt.Net.BCrypt.Verify(password, hash);
+            return isValid;
+        }
     }
 }
