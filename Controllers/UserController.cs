@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using AuthApi.Data;
 using AuthApi.Models;
+using AuthApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,14 +15,17 @@ namespace AuthApi.Controllers
     public class UserController : ControllerBase
     {
         private readonly AppDbContext _appDbContext;
-        public UserController(AppDbContext appDbContext)
+        private readonly PasswordHasher _passwordHasher;
+        public UserController(AppDbContext appDbContext, PasswordHasher passwordHasher)
         {
             _appDbContext = appDbContext;
+            _passwordHasher = passwordHasher;
         }
 
         [HttpPost]
         public async Task<IActionResult> CreateUser(User user)
         {
+            user.Password = _passwordHasher.HashPassword(user.Password);
             _appDbContext.Users.Add(user);
             await _appDbContext.SaveChangesAsync();
 
