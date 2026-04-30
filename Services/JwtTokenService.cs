@@ -13,6 +13,13 @@ namespace AuthApi.Services
 {
     public class JwtTokenService
     {
+
+        private readonly string _jwtSecret;
+        public JwtTokenService(IConfiguration configuration)
+        {
+            _jwtSecret = configuration["Jwt:Secret"];
+        }
+
         public string GenerateJwtToken(User user)
         {
             var claims = new[]
@@ -22,7 +29,7 @@ namespace AuthApi.Services
               new Claim(JwtRegisteredClaimNames.UniqueName, user.Name)  
             };
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("5da487a182eec34f693eb1766431446bf04eacfe52bd9a132bde1772e01f4469"));
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSecret));
 
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
