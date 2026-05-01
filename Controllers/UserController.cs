@@ -61,7 +61,7 @@ namespace AuthApi.Controllers
         [HttpGet("{userId}")]
         public async Task<ActionResult<User>> GetUser(int userId)
         {
-            // _appDbContext.Users.ExecuteDeleteAsync(userId);
+            
             var user = await _appDbContext.Users.FindAsync(userId);
             if (user == null)
                 return NotFound("user not found!");
@@ -73,6 +73,15 @@ namespace AuthApi.Controllers
         [HttpPut("{userId}")]
         public async Task<IActionResult> UpdateUser(int userId, [FromBody] UpdateUserDto updateUserDto)
         {
+            if(!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier || c.Type == "sub");
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int loggedUserId))
+                return Unauthorized();
+
+            if (loggedUserId != userId)
+                return Forbid();
             var user = await _appDbContext.Users.FindAsync(userId);
             if (user == null)
                 return NotFound("user not found!");
