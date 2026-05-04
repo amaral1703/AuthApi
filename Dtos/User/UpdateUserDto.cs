@@ -11,15 +11,15 @@ namespace AuthApi.Dtos.User
         
         [MaxLength(100)]
         [MinLength(3)]
-        public string? Name { get; set; }
+        public string Name { get; set; }
 
         [MaxLength(100)]
         [EmailAddress]
-        public string? Email { get; set; }
+        public string Email { get; set; }
 
         [MaxLength(100)]
         [MinLength(6)]
-        public string? Password { get; set; }
+        public string Password { get; set; }
 
         [Required]
         public string CurrentPassword { get; set; }

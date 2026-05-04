@@ -7,6 +7,7 @@ using AuthApi.Dtos.Auth;
 using AuthApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace AuthApi.Controllers
 {
@@ -17,12 +18,14 @@ namespace AuthApi.Controllers
         private readonly AppDbContext _appDbContext;
         private readonly PasswordHasher _passwordHasher;
         private readonly JwtTokenService _jwtTokenService;
+        private readonly ILogger<AuthController> _logger;
 
-        public AuthController(AppDbContext appDbContext, PasswordHasher passwordHasher, JwtTokenService jwtTokenService)
+        public AuthController(AppDbContext appDbContext, PasswordHasher passwordHasher, JwtTokenService jwtTokenService, ILogger<AuthController> logger)
         {
             _appDbContext = appDbContext;
             _passwordHasher = passwordHasher;
             _jwtTokenService = jwtTokenService;
+            _logger = logger;
         }
 
         [HttpPost("login")]
@@ -31,9 +34,13 @@ namespace AuthApi.Controllers
             var user = await _appDbContext.Users.FirstOrDefaultAsync(u => u.Email == userLoginDto.Email);
             
             if (user == null || !_passwordHasher.VerifyPassword(userLoginDto.Password, user.Password))
+            {
+                _logger.LogWarning("Invalid login attempt for email {Email}", userLoginDto.Email);
                 return Unauthorized("invalid credentials");
+            }
 
             var token = _jwtTokenService.GenerateJwtToken(user);
+            _logger.LogInformation("User logged in: userId {UserId}", user.Id);
             return Ok(new {token} );
         }
     }

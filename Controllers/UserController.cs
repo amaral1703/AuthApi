@@ -3,13 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using AuthApi.Data;
 using AuthApi.Dtos.User;
-using AuthApi.Models;
 using AuthApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace AuthApi.Controllers
 {
@@ -17,29 +15,31 @@ namespace AuthApi.Controllers
     [Route("api/user")]
     public class UserController : ControllerBase
     {
-        private readonly AppDbContext _appDbContext;
-        private readonly PasswordHasher _passwordHasher;
-        public UserController(AppDbContext appDbContext, PasswordHasher passwordHasher)
+        private readonly IUserService _userService;
+        private readonly ILogger<UserController> _logger;
+
+        public UserController(IUserService userService, ILogger<UserController> logger)
         {
-            _appDbContext = appDbContext;
-            _passwordHasher = passwordHasher;
+            _userService = userService;
+            _logger = logger;
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateUser(User user)
+        public async Task<ActionResult<UserResponseDto>> CreateUser([FromBody] CreateUserDto dto)
         {
-            user.Password = _passwordHasher.HashPassword(user.Password);
-            _appDbContext.Users.Add(user);
-            await _appDbContext.SaveChangesAsync();
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
-            return Ok(user);
+            var created = await _userService.CreateUserAsync(dto, HttpContext.RequestAborted);
+            _logger.LogInformation("CreateUser completed for userId {UserId}", created.Id);
+            return Ok(created);
         }
 
         [Authorize]
         [HttpGet]
-        public async Task<IActionResult> GetUsers()
+        public async Task<ActionResult<IReadOnlyList<UserResponseDto>>> GetUsers()
         {
-            var users = await _appDbContext.Users.ToListAsync();
+            var users = await _userService.GetUsersAsync(HttpContext.RequestAborted);
             return Ok(users);
         }
 
@@ -47,22 +47,18 @@ namespace AuthApi.Controllers
         [HttpDelete("{userId}")]
         public async Task<IActionResult> DeleteUser(int userId)
         {
-            // _appDbContext.Users.ExecuteDeleteAsync(userId);
-            var user = await _appDbContext.Users.FindAsync(userId);
-            if (user == null)
+            var deleted = await _userService.DeleteUserAsync(userId, HttpContext.RequestAborted);
+            if (!deleted)
                 return NotFound("user not found!");
 
-            _appDbContext.Users.Remove(user);
-            await _appDbContext.SaveChangesAsync();
             return Ok(userId);
         }
 
         [Authorize]
         [HttpGet("{userId}")]
-        public async Task<ActionResult<User>> GetUser(int userId)
+        public async Task<ActionResult<UserResponseDto>> GetUser(int userId)
         {
-            
-            var user = await _appDbContext.Users.FindAsync(userId);
+            var user = await _userService.GetUserByIdAsync(userId, HttpContext.RequestAborted);
             if (user == null)
                 return NotFound("user not found!");
 
@@ -82,25 +78,12 @@ namespace AuthApi.Controllers
 
             if (loggedUserId != userId)
                 return Forbid();
-            var user = await _appDbContext.Users.FindAsync(userId);
-            if (user == null)
+
+            var updated = await _userService.UpdateUserAsync(userId, loggedUserId, updateUserDto, HttpContext.RequestAborted);
+            if (updated == null)
                 return NotFound("user not found!");
 
-            if (!_passwordHasher.VerifyPassword(updateUserDto.CurrentPassword, user.Password))
-                return BadRequest("Current password is incorrect");
-
-            if(!string.IsNullOrEmpty(updateUserDto.Password))
-                user.Password = _passwordHasher.HashPassword(updateUserDto.Password);
-
-            if(!string.IsNullOrEmpty(updateUserDto.Name))
-                user.Name = updateUserDto.Name;
-
-            if(!string.IsNullOrEmpty(updateUserDto.Email))
-                user.Email = updateUserDto.Email;
-            
-            await _appDbContext.SaveChangesAsync();
-            
-            return StatusCode(201, user);
+            return Ok(updated);
         }
 
         [Authorize]
@@ -113,15 +96,12 @@ namespace AuthApi.Controllers
 
             if(!int.TryParse(userIdClaim.Value, out int userId))
                 return Unauthorized();
-            var user = await _appDbContext.Users.FindAsync(userId);
+
+            var user = await _userService.GetUserByIdAsync(userId, HttpContext.RequestAborted);
             if(user == null)
                 return NotFound("User not found!");
-            return Ok(new
-            {
-                user.Id,
-                user.Name,
-                user.Email
-            });
+
+            return Ok(user);
         }
 
     }
